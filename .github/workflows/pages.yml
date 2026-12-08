@@ -6,10 +6,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
@@ -18,15 +15,17 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       # Plain clone instead of actions/checkout: this repo uses SHA-256 object
       # IDs, which actions/checkout@v4 can't fetch. git detects the format.
+      # No token: the repo is public, and artifact content must never be able
+      # to read a credential from .git/config.
       - name: Check out
-        env:
-          TOKEN: ${{ github.token }}
         run: |
           git clone --depth 1 --branch "$GITHUB_REF_NAME" \
-            "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+            "https://github.com/${GITHUB_REPOSITORY}.git" .
           git log -1 --format='%H %s'
       - uses: actions/setup-python@v5
         with:
@@ -42,6 +41,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
