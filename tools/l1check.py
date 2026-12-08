@@ -14,6 +14,9 @@ from pathlib import Path
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from safe_io import load_yaml, read_text, safe_file, safe_glob, scan_tree  # noqa: E402
+
 MANDATORY_DIRS = ["logic", "logic/solution", "src", "trace", "evidence"]
 MANDATORY_FILES = [
     "PAPER.md", "logic/problem.md", "logic/claims.md", "logic/concepts.md",
@@ -57,19 +60,23 @@ def check(root: Path):
     ok = lambda c, d="": R.append(("PASS", c, d))
     bad = lambda c, d="": R.append(("FAIL", c, d))
     warn = lambda c, d="": R.append(("WARN", c, d))
-    read = lambda p: (root / p).read_text(encoding="utf-8", errors="replace") if (root / p).is_file() else ""
+    read = lambda p: read_text(root, p)
+
+    _, unsafe, hidden = scan_tree(root)
+    (bad if unsafe or hidden else ok)("0 safe file tree", "; ".join(
+        ([f"unsafe: {', '.join(unsafe[:5])}"] if unsafe else []) + ([f"hidden: {', '.join(hidden[:5])}"] if hidden else [])) or "no symlinks, special or hidden files")
 
     missing_dirs = [d for d in MANDATORY_DIRS if not (root / d).is_dir()]
     (bad if missing_dirs else ok)("1 mandatory dirs", ", ".join(missing_dirs) or "all present")
-    missing = [f for f in MANDATORY_FILES if not (root / f).is_file() or (root / f).stat().st_size <= 10]
+    missing = [f for f in MANDATORY_FILES if safe_file(root, f) is None or (root / f).stat().st_size <= 10]
     (bad if missing else ok)("2 mandatory files", ("missing/empty: " + ", ".join(missing)) if missing else "all 10 present")
 
     paper = read("PAPER.md")
     m = re.match(r"\A---\s*\n(.*?)\n---", paper, re.S)
     fm = {}
     try:
-        fm = yaml.safe_load(m.group(1)) if m else {}
-    except yaml.YAMLError as e:
+        fm = load_yaml(m.group(1)) if m else {}
+    except (yaml.YAMLError, RecursionError) as e:
         bad("3 PAPER.md frontmatter", f"invalid YAML: {e}")
     if m and isinstance(fm, dict):
         lack = [k for k in ("title", "authors", "year") if k not in fm]
@@ -127,13 +134,14 @@ def check(root: Path):
 
     # Evidence
     ev = root / "evidence"
-    ev_md = sorted(list(ev.glob("tables/*.md")) + list(ev.glob("figures/*.md")))
-    no_src = [p.name for p in ev_md if "**Source**" not in p.read_text(errors="replace")]
-    no_png = [p.name for p in ev_md if not p.with_suffix(".png").is_file()]
+    ev_md = safe_glob(root, "evidence/tables/*.md") + safe_glob(root, "evidence/figures/*.md")
+    ev_text = {p: read(p.relative_to(root)) for p in ev_md}
+    no_src = [p.name for p in ev_md if "**Source**" not in ev_text[p]]
+    no_png = [p.name for p in ev_md if safe_file(root, p.with_suffix(".png").relative_to(root)) is None]
     (bad if no_src else ok)(f"6 evidence Source field ({len(ev_md)} files)", ", ".join(no_src))
     (bad if no_png else ok)("6 evidence screenshots (.png)", f"{len(no_png)}/{len(ev_md)} missing" if no_png else "all present")
-    figs = list(ev.glob("figures/*.md"))
-    fig_gaps = [p.name for p in figs if not all(f"**{f}**" in p.read_text(errors="replace") for f in ("Figure type", "Extraction method", "Reading confidence"))]
+    figs = safe_glob(root, "evidence/figures/*.md")
+    fig_gaps = [p.name for p in figs if not all(f"**{f}**" in ev_text.get(p, "") for f in ("Figure type", "Extraction method", "Reading confidence"))]
     if figs:
         (bad if fig_gaps else ok)("6 figure metadata", ", ".join(fig_gaps) or "Figure type / Extraction method / Reading confidence")
     readme = read("evidence/README.md")
@@ -142,29 +150,37 @@ def check(root: Path):
     # Tree
     tree_t = read("trace/exploration_tree.yaml")
     try:
-        tree = yaml.safe_load(tree_t) if tree_t else None
-    except yaml.YAMLError as e:
+        tree = load_yaml(tree_t) if tree_t else None
+    except (yaml.YAMLError, RecursionError) as e:
         tree = None
         bad("8 exploration_tree.yaml parses", str(e).splitlines()[0])
     if isinstance(tree, dict):
         ok("8 exploration_tree.yaml parses", "")
         ("tree" in tree and ok or bad)("8 top-level 'tree' key", "")
         nodes = []
-        walk_nodes(tree.get("tree", tree), nodes)
-        ids = {n.get("id") for n in nodes if n.get("id")}
+        try:
+            walk_nodes(tree.get("tree", tree), nodes)
+        except RecursionError:
+            nodes = []
+            bad("8 tree nesting", "exploration tree nested too deeply")
+        nodes = [n for n in nodes if isinstance(n, dict)]
+        ids = {n["id"] for n in nodes if isinstance(n.get("id"), str) and n["id"]}
         problems = []
         for n in nodes:
             t = n.get("type")
-            if "id" not in n or t not in NODE_TYPES:
-                problems.append(f"{n.get('id')}: bad type {t!r}")
+            if not isinstance(n.get("id"), str) or not isinstance(t, str) or t not in NODE_TYPES:
+                problems.append(f"{str(n.get('id'))[:40]}: bad id or type {str(t)[:40]!r}")
                 continue
             if n.get("support_level") not in ("explicit", "inferred"):
                 problems.append(f"{n['id']}: no support_level")
             for f in TYPE_FIELDS[t]:
                 if f not in n:
                     problems.append(f"{n['id']}: no {f}")
-            for dep in n.get("also_depends_on") or []:
-                if dep not in ids:
+            deps = n.get("also_depends_on") or []
+            if not isinstance(deps, list):
+                deps = [deps]
+            for dep in deps:
+                if not isinstance(dep, str) or dep not in ids:
                     problems.append(f"{n['id']}: also_depends_on {dep} unresolved")
             for c in re.findall(r"\b(C\d+)\b", str(n.get("evidence", ""))):
                 if c not in claims:
@@ -186,16 +202,16 @@ def check(root: Path):
                 probs.append(f"{eid} Verifies→{c}")
         m = re.search(r"\*\*Evidence\*\*\s*:?\s*(.*)", body)
         for p in re.findall(r"(evidence/[\w./-]+\.\w+)", m.group(1) if m else ""):
-            if not (root / p).is_file():
+            if safe_file(root, p) is None:
                 probs.append(f"{eid} Evidence→{p}")
     if heur and (root / "src/execution").is_dir():
         for p in re.findall(r"\*\*Code ref\*\*\s*:?\s*.*?(src/[\w./-]+)", heur):
-            if not (root / p.rstrip(".,)")).is_file():
+            if safe_file(root, p.rstrip(".,)")) is None:
                 probs.append(f"Code ref→{p}")
     (bad if probs else ok)("9 cross-layer references", "; ".join(probs[:10]) or "all resolve")
 
-    for p in sorted((root / "src/execution").glob("*.py")) if (root / "src/execution").is_dir() else []:
-        if "# Grounding:" not in p.read_text(errors="replace"):
+    for p in safe_glob(root, "src/execution/*.py"):
+        if "# Grounding:" not in read(p.relative_to(root)):
             bad("5 code grounding tag", p.name)
     return R
 
