@@ -56,3 +56,14 @@ pre { padding: 12px; overflow-x: auto; }
 pre code { padding: 0; background: none; }
 img { max-width: 100%; }
 .empty { color: var(--muted); }
+.checks { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 20px 12px; margin: 16px 0; }
+.checks.ok { border-color: #2e8b57; }
+.checks ul { list-style: none; padding: 0; margin: 0; }
+.checks li.check { padding: 4px 0; }
+.checks .mark { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; background: var(--muted); }
+.checks li.pass .mark { background: #2e8b57; }
+.checks li.fail .mark { background: #c0392b; }
+.checks li.concerns .mark { background: #d68910; }
+.checks .detail { color: var(--muted); font-size: .88rem; }
+.checks ul.issues { list-style: disc; padding-left: 20px; font-size: .88rem; }
+.tags span.verified { color: #2e8b57; border-color: #2e8b57; }

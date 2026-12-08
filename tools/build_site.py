@@ -39,6 +39,11 @@ import markdown
 import nh3
 import yaml
 
+# The structure checker lives next to this file in the data repo (tools/) and
+# in commons/checks/ in the code repo.
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "checks")]
+import l1check  # noqa: E402
+
 SITE_NAME = "the-bod"
 TAGLINE = "An open, neutral directory of Agent-Native Research Artifacts."
 HERE = Path(__file__).resolve().parent
@@ -144,9 +149,40 @@ def load_entries(data: Path) -> list[dict]:
                 "trajectory": trajectory,
                 "paper_body": body,
                 "files": list_files(ara_dir),
+                "checks": evaluate_checks(ara_dir, meta.get("checks") or {}),
+                "review_md": data / "reviews" / owner / f"{repo}.md",
             })
     entries.sort(key=lambda e: (e["updated_at"], e["title"]), reverse=True)
     return entries
+
+
+def evaluate_checks(ara_dir: Path, recorded: dict) -> dict:
+    """Combine the structure check (run now) with checks recorded in meta.
+
+    Publication standard (commons/PLAN.md): an ARA meets it when all four pass.
+      structure   - mechanical Seal Level 1 checks, run at every build
+      compile     - compiled with the current ARA compiler, self-validation passed
+      review      - independent rigour review (Level 2) completed
+      spot_check  - a person checked numbers against the source PDF, none wrong
+    """
+    structure = l1check.summary(l1check.check(ara_dir))
+    compile_ = recorded.get("compile") or {}
+    review = recorded.get("review") or {}
+    spot = recorded.get("spot_check") or {}
+    status = {
+        "structure": "pass" if structure["passed"] else "fail",
+        "compile": "pass" if compile_.get("self_validation") == "pass" else ("fail" if compile_ else "missing"),
+        "review": ("pass" if review.get("verdict") in ("accept", "minor_revisions") else "concerns") if review else "missing",
+        "spot_check": ("pass" if spot.get("errors", 1) == 0 and spot.get("checked", 0) >= 10 else "fail") if spot else "missing",
+    }
+    return {
+        "meets_standard": all(v == "pass" for v in status.values()),
+        "status": status,
+        "structure": {k: structure[k] for k in ("pass", "warn", "fail")} | {"issues": structure["issues"]},
+        "compile": compile_,
+        "review": review,
+        "spot_check": spot,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -300,8 +336,16 @@ def build(data: Path, out: Path, base_url: str) -> dict:
             "paper_url": f"{base_url}/{raw_rel}/PAPER.md" if "PAPER.md" in paths else None,
             "claims_url": f"{base_url}/{raw_rel}/logic/claims.md" if "logic/claims.md" in paths else None,
             "trajectory_url": f"{base_url}/{raw_rel}/{url_path(e['trajectory'])}" if e["trajectory"] else None,
+            "review_url": None,
+            "checks": e["checks"],
         }
         index_items.append(item)
+        if e["review_md"].is_file():
+            review_html = render_markdown(e["review_md"].read_text(encoding="utf-8", errors="replace"), f"{base}/{raw_rel}")
+            (ara_out / "review.html").write_text(page(
+                f"Rigour review · {e['title']} · {SITE_NAME}",
+                f'<p><a href="{base}/{page_rel}">← {esc(e["title"])}</a></p><section class="doc">{review_html}</section>', base))
+            item["review_url"] = f"{base_url}/{page_rel}review.html"
         (ara_out / "index.html").write_text(render_ara_page(e, item, manifest, base, raw_rel))
 
     generated = max((e["updated_at"] for e in entries if e["updated_at"]), default="")
@@ -347,6 +391,8 @@ def render_ara_page(e: dict, item: dict, manifest: dict, base: str, raw_rel: str
     if e["trajectory"]:
         links.insert(0, f'<a class="button primary" href="{raw_base}/{url_path(e["trajectory"])}">Open trajectory viewer</a>')
     parts.append(f"<p class=\"links\">{''.join(links)}</p>")
+    review_url = f'{base}/{url_path("ara", e["owner"], e["repo"])}/review.html' if item.get("review_url") else None
+    parts.append(render_checks(e["checks"], base, review_url))
     if e["headline"]:
         parts.append(f"<p class=\"headline\">{esc(e['headline'])}</p>")
 
@@ -379,6 +425,43 @@ def render_ara_page(e: dict, item: dict, manifest: dict, base: str, raw_rel: str
     return page(f"{e['title']} · {SITE_NAME}", "\n".join(parts), base, e["headline"] or clip(e["abstract"]))
 
 
+CHECK_LABELS = {
+    "structure": "Structure check",
+    "compile": "Compiler validation",
+    "review": "Rigour review",
+    "spot_check": "Human spot-check",
+}
+STATUS_TEXT = {"pass": "passed", "fail": "failed", "missing": "not done", "concerns": "concerns raised"}
+
+
+def render_checks(checks: dict, base: str, review_url: str | None = None) -> str:
+    """The publication-standard panel on an artifact page."""
+    st = checks["status"]
+    rows = []
+    s = checks["structure"]
+    detail = {
+        "structure": f'{s["pass"]} passed, {s["warn"]} warnings, {s["fail"]} failed',
+        "compile": " · ".join(str(x) for x in (checks["compile"].get("tool"), checks["compile"].get("date")) if x),
+        "review": " · ".join(str(x) for x in (checks["review"].get("verdict", "").replace("_", " "), checks["review"].get("date")) if x),
+        "spot_check": (f'{checks["spot_check"].get("checked", 0)} values checked, {checks["spot_check"].get("errors", 0)} wrong'
+                       f'{" · " + str(checks["spot_check"]["date"]) if checks["spot_check"].get("date") else ""}') if checks["spot_check"] else "",
+    }
+    for key, label in CHECK_LABELS.items():
+        rows.append(f'<li class="check {st[key]}"><span class="mark" aria-hidden="true"></span>'
+                    f'<strong>{label}</strong> {STATUS_TEXT[st[key]]}'
+                    f'{" <span class=detail>(" + esc(detail[key]) + ")</span>" if detail[key] else ""}</li>')
+    issues = ""
+    if s["issues"]:
+        items = "".join(f'<li><code>{esc(i["status"])}</code> {esc(i["check"])}{" — " + esc(i["detail"]) if i["detail"] else ""}</li>' for i in s["issues"])
+        issues = f'<details><summary>Structure check details</summary><ul class="issues">{items}</ul></details>'
+    report_link = f'<p class="detail"><a href="{esc(review_url)}">Read the rigour review</a></p>' if review_url else ""
+    head = ("Meets the publication standard" if checks["meets_standard"]
+            else "Does not yet meet the publication standard")
+    return (f'<section class="checks {"ok" if checks["meets_standard"] else "partial"}">'
+            f'<h2 class="label">{head} · <a href="{base}/about.html#standard">what this means</a></h2>'
+            f'<ul>{"".join(rows)}</ul>{issues}{report_link}</section>')
+
+
 def render_index(items: list[dict], base: str) -> str:
     cards = []
     for it in items:
@@ -390,7 +473,8 @@ def render_index(items: list[dict], base: str) -> str:
             f'<a class="title" href="{base}/{url_path("ara", *it["id"].split("/", 1))}/">{esc(it["title"])}</a>'
             f'<div class="meta">{esc(authors)}{" · " + esc(it["domain"]) if it["domain"] else ""}</div>'
             f'{"<p>" + esc(summary) + "</p>" if summary else ""}'
-            f'<div class="tags"><span>{esc(it["license"])}</span>{"<span>trajectory</span>" if it["trajectory_url"] else ""}</div>'
+            f'<div class="tags">{"<span class=verified>meets standard</span>" if it["checks"]["meets_standard"] else "<span>not yet verified</span>"}'
+            f'<span>{esc(it["license"])}</span>{"<span>trajectory</span>" if it["trajectory_url"] else ""}</div>'
             "</li>"
         )
     body = f"""<section class="intro">
@@ -445,6 +529,15 @@ def render_about(base: str, base_url: str) -> str:
 </ul>
 <h2>Licence</h2>
 <p>New submissions must be under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Imported artifacts keep their original licence, shown on each page. Code inside an artifact's <code>src/</code> keeps its own licence.</p>
+<h2 id="standard">Publication standard</h2>
+<p>Every artifact page shows four checks. An artifact meets the standard only when all four have passed:</p>
+<ol>
+<li><strong>Structure check:</strong> the mechanical part of the ARA Seal Level 1 checklist (required files and fields, cross-references between claims, experiments and evidence, a well-formed exploration tree). Re-run every time the site is built.</li>
+<li><strong>Compiler validation:</strong> the artifact was produced by the current ARA compiler from the paper <em>and</em> its code, and passed the compiler's own Level 1 validation, which includes checks that need the source (quotes match the paper, every numbered table and figure is filed, nothing invented).</li>
+<li><strong>Rigour review:</strong> an independent review of the claims and evidence (ARA Level 2), run separately from compilation. The report is linked from the artifact page.</li>
+<li><strong>Human spot-check:</strong> a person checked at least ten numbers in the artifact against the source paper, with none wrong.</li>
+</ol>
+<p>Artifacts that have not met the standard are labelled as such, so agents can weigh them accordingly.</p>
 <h2>Screening</h2>
 <p>Before anything is published, submissions are checked for secrets (API keys, tokens, passwords) and for personal data. Submissions with secrets are rejected; possible personal data is held for manual review. Nothing is made public until it passes.</p>
 <h2>Removal</h2>
