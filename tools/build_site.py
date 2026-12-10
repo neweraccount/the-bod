@@ -97,8 +97,8 @@ def as_list(value) -> list[str]:
     if value is None or isinstance(value, dict):
         return []
     if isinstance(value, (list, tuple)):
-        return [t for t in (txt(v, 300) for v in value[:200]) if t]
-    t = txt(value, 300)
+        return [t for t in (clip(txt(v, 600), 300) for v in value[:200]) if t]
+    t = clip(txt(value, 600), 300)
     return [t] if t else []
 
 
@@ -107,9 +107,10 @@ def as_dict(value) -> dict:
 
 
 def as_int(value, default: int = 0) -> int:
+    """value as an int, or default (also for NaN, Infinity and anything that won't convert)."""
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -182,7 +183,7 @@ def load_entry(data: Path, owner: str, repo: str, ara_dir: Path) -> dict:
         "year": txt(meta.get("year") or fm.get("year"), 20),
         "venue": txt(meta.get("venue") or fm.get("venue"), 300),
         "doi": txt(meta.get("doi") or fm.get("doi"), 300),
-        "headline": txt(meta.get("headline"), 500) or (claims[0] if claims else ""),
+        "headline": clip(txt(meta.get("headline"), 1000), 500) or (claims[0] if claims else ""),
         "abstract": txt(meta.get("abstract") or fm.get("abstract"), 5000),
         "claims_summary": claims,
         "license": txt(meta.get("license"), 100) or "unspecified",
@@ -208,7 +209,9 @@ def evaluate_checks(ara_dir: Path, recorded: dict) -> dict:
       structure   - mechanical Seal Level 1 checks, run at every build
       compile     - compiled with the current ARA compiler, self-validation passed
       review      - independent rigour review (Level 2): tier Adequate or better, no critical findings
-      spot_check  - a person checked numbers against the source PDF, none wrong
+      spot_check  - >=10 numbers checked against the sources, none wrong, by a person
+                    ("human") or a blind independent agent ("agent"); see spot_detail.
+                    A missing or unknown method fails.
     """
     structure = l1check.summary(l1check.check(ara_dir))
     compile_ = as_dict(recorded.get("compile"))
@@ -219,7 +222,8 @@ def evaluate_checks(ara_dir: Path, recorded: dict) -> dict:
         "compile": "pass" if compile_.get("self_validation") == "pass" else ("fail" if compile_ else "missing"),
         # ARA rigor-reviewer tiers: Exemplary, Sound, Adequate, Weak, Unsound.
         "review": ("pass" if review.get("tier") in PASSING_TIERS and as_int(review.get("critical"), 1) == 0 else "concerns") if review else "missing",
-        "spot_check": ("pass" if as_int(spot.get("errors"), 1) == 0 and as_int(spot.get("checked"), 0) >= 10 else "fail") if spot else "missing",
+        "spot_check": ("pass" if as_int(spot.get("errors"), 1) == 0 and as_int(spot.get("checked"), 0) >= 10
+                       and spot_method(spot) else "fail") if spot else "missing",
     }
     return {
         "meets_standard": all(v == "pass" for v in status.values()),
@@ -296,11 +300,14 @@ def page(title: str, body: str, base: str, description: str = "") -> str:
 
 
 def clip(text: str, n: int = 200) -> str:
-    """Shorten text to about n characters at a word boundary."""
+    """Text cut at the last word boundary within n characters, plus "…" only if something was cut."""
     text = " ".join(str(text).split())
     if len(text) <= n:
         return text
-    return text[:n].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    head = text[:n]
+    if text[n] != " " and " " in head:             # don't leave half a word
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip(" ,;:") + "…"
 
 
 def human_size(n: int) -> str:
@@ -500,9 +507,50 @@ CHECK_LABELS = {
     "structure": "Structure check",
     "compile": "Compiler validation",
     "review": "Rigour review",
-    "spot_check": "Human spot-check",
+    "spot_check": "Spot-check",
 }
 STATUS_TEXT = {"pass": "passed", "fail": "failed", "missing": "not done", "concerns": "concerns raised"}
+ORDINALS = {2: "second", 3: "third", 4: "fourth", 5: "fifth"}
+SPOT_METHODS = {"human": "a person",
+                "agent": "an independent agent working blind (given only the sources and a list of where to look)"}
+
+
+def spot_method(spot: dict) -> str | None:
+    """How the method is described on the page, or None if it is missing or unknown."""
+    method = spot.get("method")
+    return SPOT_METHODS.get(method) if isinstance(method, str) else None
+
+
+def spot_detail(spot: dict) -> str:
+    """One line saying how many numbers were checked, by whom and with what result (plain text)."""
+    if not spot:
+        return ""
+    who = spot_method(spot)
+    errors = as_int(spot.get("errors"), -1)
+    parts = [f'{as_int(spot.get("checked"), 0)} numbers checked against the paper'
+             + (f" by {who}" if who else ", method not recorded"),
+             "none wrong" if errors == 0 else ("errors not recorded" if errors < 0 else f"{errors} wrong")]
+    attempt = as_int(spot.get("attempt"), 1)
+    earlier = max(as_int(spot.get("earlier_errors"), 0), 0)
+    failed = max(as_int(spot.get("earlier_failed_attempts"), 0), 0)
+    if attempt > 1:
+        nth = ORDINALS.get(attempt, f"sample {attempt}")
+        nth = nth if nth.startswith("sample") else f"{nth} sample"
+        found = "none wrong" if earlier == 0 else f"{earlier} wrong number{'s' if earlier != 1 else ''}"
+        stopped = "stopped (spoiled, abandoned, or the artifact changed)"
+        if attempt == 2:
+            if not failed:
+                tail = f"the first found {found}"
+            else:  # a stop may still have scored answers given before it (their wrong numbers count)
+                tail = f"the first was {stopped}" + (f" and found {found}" if earlier else "")
+        else:
+            bits = [f"the earlier ones found {found}"] if earlier or failed < attempt - 1 else []
+            if failed:
+                bits.append(f"{'an earlier sample was' if failed == 1 else f'{failed} earlier samples were'} {stopped}")
+            tail = "; ".join(bits)
+        parts.append(f"{nth}; {tail}")
+    date = txt(spot.get("date"), 40)
+    return ", ".join(parts) + (f" · {date}" if date else "")
 
 
 def render_checks(checks: dict, base: str, review_url: str | None = None) -> str:
@@ -517,8 +565,7 @@ def render_checks(checks: dict, base: str, review_url: str | None = None) -> str
             checks["review"].get("tier") and f'tier {checks["review"]["tier"]}',
             checks["review"].get("mean_score") and f'mean {checks["review"]["mean_score"]}/5',
             checks["review"].get("date")) if x),
-        "spot_check": (f'{checks["spot_check"].get("checked", 0)} values checked, {checks["spot_check"].get("errors", 0)} wrong'
-                       f'{" · " + str(checks["spot_check"]["date"]) if checks["spot_check"].get("date") else ""}') if checks["spot_check"] else "",
+        "spot_check": spot_detail(checks["spot_check"]),
     }
     for key, label in CHECK_LABELS.items():
         rows.append(f'<li class="check {st[key]}"><span class="mark" aria-hidden="true"></span>'
@@ -620,7 +667,7 @@ def render_about(base: str, base_url: str) -> str:
 <li><strong>Structure check:</strong> the mechanical part of the ARA Seal Level 1 checklist (required files and fields, cross-references between claims, experiments and evidence, a well-formed exploration tree). Re-run every time the site is built.</li>
 <li><strong>Compiler validation:</strong> the artifact was produced by the current ARA compiler from the paper <em>and</em> its code, and passed the compiler's own Level 1 validation, which includes checks that need the source (quotes match the paper, every numbered table and figure is filed, nothing invented).</li>
 <li><strong>Rigour review:</strong> an independent review of the claims and evidence (ARA Seal Level 2), run separately from compilation, scoring six dimensions such as falsifiability and scope. It passes at tier Adequate or better with no critical findings. The report is linked from the artifact page.</li>
-<li><strong>Human spot-check:</strong> a person checked at least ten numbers in the artifact against the source paper, with none wrong.</li>
+<li><strong>Spot-check:</strong> at least ten numbers drawn at random from the artifact were checked against the source paper and its supplementary data, with none wrong. The page says who checked. Either a person did, or an independent agent working blind: it is given only a separate folder holding the sources and a list of where to look (page, table, sheet and cell, never the value), and is instructed not to open anything else, including the artifact. That isolation rests on the instruction; it is not technically enforced. A script then compares the numbers it read with the artifact's. A check by a person is preferred where one is available. The spot-check samples numbers printed in the sources or sitting in a single spreadsheet cell; numbers the artifact computed itself are instead covered by the source verifier's independent recomputation.</li>
 </ol>
 <p>Artifacts that have not met the standard are labelled as such, so agents can weigh them accordingly.</p>
 <h2>Screening</h2>

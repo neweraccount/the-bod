@@ -1,0 +1,176 @@
+# Exploration Tree — next-generation-reservoir-computing-2021
+# Research DAG: nested tree with cross-edges (also_depends_on) forming a DAG.
+# Node types: question | experiment | dead_end | decision | pivot
+# The paper and its Peer Review File report no failed approaches, so the tree has no dead_end
+# or pivot nodes. Review-file pages refer to the 16-page Peer Review File (Supplementary file 2).
+
+tree:
+  - id: N01
+    type: question
+    support_level: explicit
+    source_refs: ["Introduction", "Fig. 1"]
+    title: "Can a reservoir computer be replaced by an explicit, reservoir-free model that needs less data, fewer metaparameters and less compute?"
+    description: "Traditional RCs need random input and reservoir matrices, many metaparameters and long warm-up and training data. Building on the result that a linear reservoir with a nonlinear readout is equivalent to a nonlinear vector autoregression (ref. 18), the paper asks whether the NVAR form alone can do the RC benchmark tasks well."
+    children:
+
+      - id: N02
+        type: decision
+        support_level: explicit
+        source_refs: ["Introduction", "Eqs. 4–6", "Fig. 1"]
+        title: "Put the nonlinearity in the readout features and drop the reservoir"
+        choice: "Feature vector = constant + time-delayed copies of the input + products of those copies; only W_out is trained, by ridge regression."
+        alternatives:
+          - "Traditional RC with a random nonlinear reservoir (tanh nodes) and linear readout"
+          - "Linear reservoir with nonlinear readout (the intermediate form used to derive the equivalence)"
+        evidence: [C01, C05]
+
+      - id: N03
+        type: decision
+        support_level: explicit
+        source_refs: ["Introduction", "Eq. 9", "Peer Review File p. 12"]
+        title: "Use low-order polynomial monomials and few delay taps"
+        choice: "Quadratic monomials of the delay taps for Lorenz63; the authors note that Volterra-type expansions converge quickly in practice, so a small k is used instead of the k → ∞ the theory suggests."
+        alternatives:
+          - "Higher-order polynomials (more features, larger training cost)"
+          - "Many delay taps, as the infinite Volterra series of the linear-reservoir equivalence would imply"
+        evidence: [C01, C06]
+
+      - id: N04
+        type: decision
+        support_level: explicit
+        source_refs: ["Introduction (Eq. 11)"]
+        title: "Train on the one-step increment rather than the next state"
+        choice: "X_{i+1} = X_i + W_out O_total,i, an Euler-like step so the model learns the difference between successive states (the flow)."
+        alternatives:
+          - "Predict X_{i+1} directly (Eq. 2); not evaluated in the paper"
+        evidence: "The paper's stated rationale for Eq. 11 (an Euler-like step so the NG-RC can «focus on the subtle details»); no comparison with the direct target is reported (H01 sensitivity: not specified in paper)."
+
+      - id: N05
+        type: experiment
+        support_level: explicit
+        source_refs: ["Results", "Fig. 2", "Supplementary Note 1"]
+        title: "Lorenz63 forecasting with k = 2, s = 1, 400 training points"
+        also_depends_on: [N03, N04]
+        result: "The NG-RC forecast follows the true trajectory for several Lyapunov times and its free run reproduces a Lorenz-like attractor; unstable steady states are recovered closely."
+        evidence: [C01, C02, C05, C11]
+        children:
+
+          - id: N06
+            type: experiment
+            support_level: explicit
+            source_refs: ["Supplementary Note 1", "Supplementary Fig. 1"]
+            title: "Check long-term climate: z return map of the free run"
+            result: "The return maps overlap at full scale; on close inspection the NG-RC map does not line up exactly with the true map."
+            evidence: [C02]
+
+          - id: N07
+            type: experiment
+            support_level: explicit
+            source_refs: ["Supplementary Note 2", "Supplementary Figs 2–3", "Discussion"]
+            title: "Inspect the trained W_out against the Lorenz63 vector field"
+            result: "Many large weights belong to features that are not in the vector field, so the model has learned the finite-step flow, not the vector field."
+            evidence: [C08]
+
+          - id: N08
+            type: experiment
+            support_level: explicit
+            source_refs: ["Supplementary Note 4", "Supplementary Fig. 5", "Peer Review File pp. 7–8"]
+            title: "Sweep the training data set size (discussed in the review response)"
+            result: "Test error is large and variable below about 240 points and roughly flat from there to 960 points; the authors hypothesise that the minimum data size scales with the number of fit parameters."
+            evidence: [C03, C04]
+
+          - id: N09
+            type: experiment
+            support_level: explicit
+            source_refs: ["Supplementary Note 5", "Supplementary Fig. 6", "Peer Review File pp. 12–13"]
+            title: "Train on noise-driven Lorenz63 (added in response to a reviewer)"
+            result: "With a larger ridge parameter the forecast stays close to the comparison trajectory for a few time units and keeps a Lorenz-like attractor; the pinned code's comparison trajectory is itself noise-driven (D04)."
+            evidence: [C10]
+
+      - id: N10
+        type: decision
+        support_level: explicit
+        source_refs: ["Introduction (Eq. 10)"]
+        title: "For the double-scroll circuit, use odd cubic monomials with no constant"
+        choice: "Linear terms plus unique cubic monomials, no constant and no quadratic terms, to respect the attractor's odd symmetry and zero mean."
+        alternatives:
+          - "The Lorenz63 feature set (constant, linear, quadratic); not evaluated in the paper"
+        evidence: [C07, C13]
+        children:
+
+          - id: N11
+            type: decision
+            support_level: explicit
+            source_refs: ["Results (double-scroll paragraph)"]
+            title: "Scale the time step and training window to the longer Lyapunov time"
+            choice: "Training time 10 → 100 units and dt = 0.25, so training covers a similar number of Lyapunov times with the same 400 points."
+            alternatives:
+              - "Keep dt = 0.025 and 10 time units, as for Lorenz63; not evaluated in the paper"
+            evidence: [C11, C12]
+            children:
+
+              - id: N12
+                type: experiment
+                support_level: explicit
+                source_refs: ["Results", "Fig. 3", "Supplementary Note 1"]
+                title: "Double-scroll forecasting with 62 features and 400 training points"
+                result: "The forecast follows the true trajectory for several Lyapunov times, the attractor is reproduced, and the zero steady state is placed exactly by symmetry."
+                evidence: [C01, C02, C07, C11]
+
+      - id: N13
+        type: decision
+        support_level: explicit
+        source_refs: ["Results (inference paragraph)"]
+        title: "For inference, space the delay taps out (k = 4, s = 5) to embed the attractor"
+        choice: "Four taps five steps apart, with dt = 0.05, informed by Takens' embedding theorem."
+        alternatives:
+          - "The forecasting setting k = 2, s = 1; not evaluated in the paper"
+        evidence: [C09, C14]
+        children:
+
+          - id: N14
+            type: experiment
+            support_level: explicit
+            source_refs: ["Results", "Fig. 4", "Supplementary Note 2", "Supplementary Fig. 4"]
+            title: "Infer Lorenz63 z from x and y"
+            result: "The inferred z overlays the true z in training and testing; the trained weights are dominated by the constant, with the rest spread over products of x and y taps."
+            evidence: [C09]
+
+      - id: N15
+        type: experiment
+        support_level: explicit
+        source_refs: ["Discussion", "Supplementary Note 3", "Supplementary Tables 1–2", "Peer Review File"]
+        title: "Estimate compute cost against published traditional RCs"
+        also_depends_on: [N05, N12]
+        result: "Operation-count estimates favour the NG-RC by large factors, with a smaller advantage for the cubic double-scroll model; some printed factors cannot be reproduced from the stated formula (D08)."
+        evidence: [C05, C06]
+
+      - id: N16
+        type: decision
+        support_level: explicit
+        source_refs: ["Supplementary Note 4", "Peer Review File p. 12"]
+        title: "Choose the sampling step dt"
+        choice: "About 40 points per Lyapunov time for Lorenz63 (dt = 0.025)."
+        alternatives:
+          - "Smaller dt (data highly correlated; little gain for more compute, per the review response)"
+          - "Larger dt (the review response says performance stayed good but plots looked jumpy; SI Note 4 says higher-order features might be needed)"
+        evidence: [C11]
+
+      - id: N17
+        type: decision
+        support_level: explicit
+        source_refs: ["Discussion"]
+        title: "Keep the full monomial set and leave feature pruning for later"
+        choice: "Use every unique monomial of the chosen order; no pruning in this paper."
+        alternatives:
+          - "NARX-style one-by-one term addition with an error cutoff"
+          - "LASSO or information-theoretic sparsification"
+          - "Kernel trick (useful only when features greatly outnumber training points)"
+        evidence: [C06]
+
+      - id: N18
+        type: question
+        support_level: explicit
+        source_refs: ["Discussion", "Supplementary Note 4"]
+        title: "Open questions left by the paper"
+        description: "How the approach scales to high-dimensional spatial-temporal systems (the paper expects it to do well, by analogy with traditional RCs); an analytic expression for the training data size needed; which pruning method works best."

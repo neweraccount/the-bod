@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "license": "CC-BY-4.0",
+  "source": {
+    "type": "compiled",
+    "url": "https://doi.org/10.1038/s41592-025-02772-6",
+    "paper_license": "CC BY (see paper)",
+    "code": "https://github.com/const-ae/linear_perturbation_prediction-Paper/tree/bfa6eeea2bd145a1af2ec0127a2e808cc38456a9",
+    "pdf_sha256": "93b9a09b1d7d2c9e09efdac22ec45da4602c21fea61535a9dc894545678f051e",
+    "seed_rank": 49
+  },
+  "trajectory": "trajectory.html",
+  "tree_sha256": "6c4662dd4889b092dd76f14e38bf412b1334965265c2df8f76c6fdc9165d3549",
+  "submitted_at": "2026-12-10",
+  "updated_at": "2026-12-10",
+  "revision": 1,
+  "token_sha256": null,
+  "checks": {
+    "compile": {
+      "tool": "ARA compiler",
+      "version": "1.2.1",
+      "date": "2026-12-10",
+      "self_validation": "pass",
+      "source_verification": {
+        "checked": {
+          "numbers": 611,
+          "quotes": 104,
+          "table_cells": 1010,
+          "repo_refs": 491,
+          "trace_nodes": 27
+        },
+        "numbered_objects": {
+          "in_paper": 12,
+          "filed": 12,
+          "explained": 0,
+          "missing": []
+        }
+      }
+    },
+    "review": {
+      "tool": "ARA rigor-reviewer",
+      "version": "3.1.0",
+      "date": "2026-12-10",
+      "tier": "Sound",
+      "mean_score": 4.0,
+      "critical": 0,
+      "major": 1
+    },
+    "spot_check": {
+      "method": "agent",
+      "by": "independent agent (blind)",
+      "date": "2026-12-10",
+      "checked": 10,
+      "errors": 0,
+      "attempt": 1,
+      "earlier_errors": 0,
+      "earlier_failed_attempts": 0
+    }
+  }
+}
