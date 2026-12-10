@@ -1,0 +1,263 @@
+# Exploration Tree — deep-learning-based-gene-perturbation-effect-prediction-2025
+# Research DAG: nested tree with cross-edges (also_depends_on) forming a DAG.
+# Node types: question | experiment | dead_end | decision | pivot
+# Sources: the published paper (main text, Methods, figure captions) and the Transparent Peer
+# Review file (MOESM2: reviewer comments and the authors' point-by-point response).
+# Nodes marked explicit are stated in those sources; no node records unpublished history.
+
+tree:
+  - id: N01
+    type: question
+    support_level: explicit
+    source_refs: ["Main text p. 1657", "Abstract", "Acknowledgements"]
+    title: "Do deep learning foundation models predict genetic perturbation effects better than deliberately simple baselines?"
+    description: "scGPT and scFoundation claim to predict expression changes after genetic perturbations, and GEARS and CPA were built for it. The study benchmarks them against deliberately simplistic baselines. The idea came from an anonymous reviewer of the authors' earlier paper (ref 34) who suggested comparing foundation models against simple linear models."
+    children:
+
+      - id: N02
+        type: decision
+        support_level: explicit
+        source_refs: ["Main text p. 1660 (limitations)", "Methods: Data", "Extended Data Fig. 1"]
+        title: "Use the four datasets from the publications presenting GEARS, scGPT and scFoundation"
+        choice: "Norman (double perturbations, K562 CRISPRa) and Replogle K562, Replogle RPE1 and Adamson (single perturbations, CRISPRi), in the processed form distributed by scFoundation and GEARS, without changing their quality control."
+        alternatives:
+          - "Other perturbation datasets (not named; the paper lists using only four datasets as a limitation)"
+          - "Re-doing quality control, e.g. removing perturbations that did not change their own target gene (explicitly not attempted)"
+        evidence: "Main text: «We chose these as they were used in the publications presenting GEARS, scGPT and scFoundation.»"
+
+      - id: N03
+        type: decision
+        support_level: explicit
+        source_refs: ["Main text p. 1657", "Methods: Software versions and parameters", "Peer review file, Reviewer 2 point 1 and response"]
+        title: "Which deep learning models to benchmark"
+        choice: "scGPT, scFoundation, GEARS and CPA, plus Geneformer, scBERT and UCE repurposed with a linear (ridge) decoder (marked with an asterisk)."
+        alternatives:
+          - "scVI — not included: predicting unseen perturbation effects is not a documented functionality (CPA, based on the same autoencoder idea, was included instead)"
+          - "xTrimoGene — not included: predecessor of scFoundation and no public code found"
+          - "CINEMA-OT — not included: not based on deep learning"
+        evidence: "Reviewer 2 asked for additional models (GeneFormer, scBERT, UCE, xTrimoGene, scVI, CINEMA-OT); the authors' response: «We added Geneformer, scBERT and UCE to our benchmark.»"
+
+      - id: N04
+        type: decision
+        support_level: explicit
+        source_refs: ["Methods: Software versions and parameters", "Peer review file, Reviewer 1 point 2 and response", "Reporting Summary (Blinding)"]
+        title: "Run each model with defaults and ask the original authors to review the code"
+        choice: "Default parameters and tutorial code; first and last authors of all benchmarked methods contacted. Replies came from the authors of Geneformer, scFoundation and CPA."
+        alternatives:
+          - "Tune each model's hyperparameters (not done; ablations judged beyond scope in the response to Reviewer 2 point 3)"
+        evidence: "Methods: «we reached out to the original authors of the benchmarked models and asked them to review our code.»"
+        children:
+
+          - id: N05
+            type: decision
+            support_level: explicit
+            source_refs: ["Methods: Software versions and parameters", "Peer review file, Reviewer 1 point 2 response"]
+            title: "Report CPA with the original benchmark code"
+            choice: "Keep the original CPA code, which gave CPA the better result."
+            alternatives:
+              - "Use the fix submitted by the CPA authors (pull request 3 on the benchmark repository)"
+            evidence: "Methods: «as the new code had worse performance than the original version, here we report results of the original code.»"
+            children:
+
+              - id: N06
+                type: dead_end
+                support_level: explicit
+                source_refs: ["Methods: Software versions and parameters", "Peer review file, Reviewer 1 point 2 response"]
+                title: "CPA authors' fix to the benchmark code"
+                hypothesis: "The CPA authors perceived a problem in the benchmark code; fixing it should improve CPA's predictions."
+                failure_mode: "With the updated code, CPA performed worse than with the original code."
+                lesson: "The better-for-CPA original result is reported, so the benchmark does not understate CPA."
+
+      - id: N07
+        type: question
+        support_level: explicit
+        source_refs: ["Main text p. 1657", "Fig. 1"]
+        title: "Can the models predict expression after double perturbations better than adding single effects?"
+        description: "Fine-tune on all 100 single and 62 of the 124 double perturbations of the Norman data and predict the remaining 62, five random splits."
+        children:
+
+          - id: N08
+            type: decision
+            support_level: explicit
+            source_refs: ["Main text p. 1657", "Methods: Double perturbation benchmark setup"]
+            title: "Baselines for double perturbations"
+            choice: "'No change' (control expression) and 'additive' (sum of single-perturbation LFCs); neither uses double-perturbation data."
+            alternatives:
+              - "Linear model of equation (1) (the paper notes the additive model is a special case of it)"
+            evidence: "Main text: «For comparison, we included two simple baselines»"
+
+          - id: N09
+            type: decision
+            support_level: explicit
+            source_refs: ["Methods: Software versions and parameters", "Extended Data Fig. 10"]
+            title: "Cap fine-tuning at 3 days"
+            choice: "Limit fine-tuning time to 3 days, which meant five epochs for scFoundation."
+            alternatives:
+              - "Train scFoundation for the runner's default number of epochs (15 in run_scfoundation.py)"
+            evidence: "Methods: «We limited the fine-tuning time to 3 days, which meant that we trained scFoundation for five epochs.»"
+
+          - id: N10
+            type: decision
+            support_level: explicit
+            source_refs: ["Methods: Software versions and parameters", "benchmark/src/run_uce.py:89-91"]
+            title: "Give UCE and scBERT ground-truth values for the perturbed genes"
+            choice: "Overwrite the perturbed genes' rows in control cells with ground-truth expression, accepting possible test-data leakage, to test the models under the best conditions."
+            alternatives:
+              - "Set the perturbed genes to zero or another arbitrary value (code comment in run_uce.py: the overwrite is 'more elegant than just setting the values to zero or some arbitrary value')"
+            evidence: "Methods: «we tested the model under the best conditions, accepting that test data leakage could theoretically give the model an advantage over the other models.»"
+
+          - id: N11
+            type: decision
+            support_level: explicit
+            source_refs: ["Methods: Software versions and parameters", "Extended Data Fig. 10 Source Data"]
+            title: "Report the four-layer UCE"
+            choice: "Report the four-layer version; the 33-layer version was also run."
+            alternatives:
+              - "33-layer UCE"
+            evidence: "Methods: «as we found no performance difference between the four-layer and 33-layer versions»"
+
+          - id: N12
+            type: experiment
+            support_level: explicit
+            source_refs: ["Fig. 1a,b", "Main text p. 1657"]
+            title: "Double perturbation prediction error (E01)"
+            also_depends_on: [N08, N09, N10, N11]
+            result: "All models had a prediction error substantially higher than the additive baseline; CPA was worse than no change."
+            evidence: [C01, C09, "Fig. 1a", "Fig. 1b"]
+            children:
+
+              - id: N13
+                type: experiment
+                support_level: explicit
+                source_refs: ["Extended Data Fig. 2", "Main text p. 1657"]
+                title: "Alternative metrics and gene sets for the double benchmark (E02)"
+                result: "Pearson delta and L2 over other gene subsets gave the same overall result."
+                evidence: [C07, "Extended Data Fig. 2"]
+
+          - id: N14
+            type: experiment
+            support_level: explicit
+            source_refs: ["Extended Data Fig. 3", "Methods: Double perturbation benchmark setup", "Fig. 1e"]
+            title: "Identify observed genetic interactions with an empirical null (E03)"
+            result: "5,035 of 124,000 values are interactions at 5% FDR: 2.3% buffering, 0.6% synergistic, none opposite."
+            evidence: [C02, "Extended Data Fig. 3", "Fig. 1e"]
+
+          - id: N15
+            type: experiment
+            support_level: explicit
+            source_refs: ["Fig. 1c,d,f", "Extended Data Fig. 4", "Main text p. 1657-1659", "Peer review file, Reviewer 1 point 1 response"]
+            title: "Predict genetic interactions from deviations from additivity (E04)"
+            also_depends_on: [N12, N14]
+            result: "No model was better than the 'no change' baseline (TPR-FDP, PR and ROC); the paper states that models mostly predicted buffering, which the Fig. 1f counts show for four of the seven models (scFoundation, Geneformer* and CPA more often predicted opposite; D18); synergy predictions were rare and rarely correct. The synergy analysis of Fig. 1f was added in response to Reviewer 1."
+            evidence: [C02, C07, "Fig. 1c", "Fig. 1f", "Extended Data Fig. 4"]
+            children:
+
+              - id: N16
+                type: experiment
+                support_level: explicit
+                source_refs: ["Extended Data Figs. 5-7", "Main text p. 1659-1660", "Peer review file, Reviewer 2 point 3 response"]
+                title: "Recurrence of HBG2/HBZ and low variance of predictions (E05)"
+                result: "HBG2 and HBZ recur among top predicted interactions; scGPT, UCE and scBERT predictions barely vary across perturbations and GEARS and scFoundation vary less than the ground truth. Extended Data Fig. 7 was added in response to Reviewer 2's question whether models default to predicting no change."
+                evidence: [C03, "Extended Data Fig. 5", "Extended Data Fig. 6", "Extended Data Fig. 7"]
+
+              - id: N17
+                type: dead_end
+                support_level: explicit
+                source_refs: ["Peer review file, Reviewer 1 point 1 response (author response Figure 1)"]
+                title: "Look for biologically specific interactions found by deep learning models but not by 'no change'"
+                hypothesis: "Interactions predicted by at least three deep learning models but not by the no-change baseline might reveal biological processes the foundation models capture."
+                failure_mode: "The recurring genes and perturbations in that set (HBZ, HBG2, GYPB, SH3BGRL3; CEBPE+CEBPA, CEBPB+CEBPA, ...) were the same as across all methods, and there was no obvious biological pattern among correct synergy predictions."
+                lesson: "No model-specific biological signal was found; the analysis is reported only in the peer review file, and the paper reports the class-composition view (Fig. 1f) and the recurrence analysis (Extended Data Fig. 5)."
+
+      - id: N18
+        type: question
+        support_level: explicit
+        source_refs: ["Main text p. 1659-1660", "Fig. 2"]
+        title: "Can the models predict the effect of unseen single perturbations better than simple baselines?"
+        description: "GEARS, scGPT and scFoundation claim to predict unseen perturbations; tested on Replogle K562, Replogle RPE1 and Adamson with GEARS' 'simulation' split, repeated twice."
+        children:
+
+          - id: N19
+            type: decision
+            support_level: explicit
+            source_refs: ["Main text p. 1659", "Methods: Single perturbation benchmark setup", "Fig. 2b"]
+            title: "A bilinear linear model as the baseline"
+            choice: "Y ≈ G W Pᵀ + b with G and P from a K = 10 PCA of the training data, ridge λ = 0.1; G or P can be replaced by external embeddings."
+            alternatives:
+              - "The linear model used in scGPT's benchmark, which per the paper appears to revert to predicting no change for unseen perturbations"
+            evidence: "Main text: «As a baseline, we devised a simple linear model.»"
+
+          - id: N20
+            type: decision
+            support_level: explicit
+            source_refs: ["Main text p. 1659 and p. 1660", "refs 15, 16"]
+            title: "Add the training mean as an even simpler baseline during revision"
+            choice: "Include b, the mean across training perturbations, following Kernfeld et al. and Csendes et al."
+            alternatives:
+              - "Keep only the linear model baseline (original submission)"
+            evidence: "Main text: «following the preprints by Kernfeld et al.15 and Csendes et al.16 that appeared while this paper was in revision.»"
+
+          - id: N21
+            type: decision
+            support_level: explicit
+            source_refs: ["Main text p. 1660", "Peer review file, Reviewer 1 point 3 response"]
+            title: "Exclude scFoundation and CPA from the single perturbation benchmark"
+            choice: "Do not run scFoundation (requires the exact pretraining gene set; about 14,000 required genes missing for Replogle and Adamson per the authors' response) or CPA (not designed for unseen perturbations)."
+            alternatives:
+              - "Set the missing genes' expression to zero to run scFoundation (rejected: performance deficits could not be attributed to the input or the model)"
+            evidence: "Main text: «for the Adamson and Replogle data, most of the required genes were missing.»"
+
+          - id: N22
+            type: experiment
+            support_level: explicit
+            source_refs: ["Fig. 2a", "Extended Data Fig. 8", "Main text p. 1660"]
+            title: "Single unseen perturbation prediction (E06)"
+            also_depends_on: [N19, N20, N21]
+            result: "None of the deep learning models consistently outperformed the mean prediction or the linear model."
+            evidence: [C04, C07, C09, "Fig. 2a", "Extended Data Fig. 8"]
+
+          - id: N23
+            type: question
+            support_level: explicit
+            source_refs: ["Main text p. 1660"]
+            title: "Do the models' pretrained representations carry useful information?"
+            description: "Extract gene embeddings (scGPT, scFoundation) and a perturbation embedding (GEARS) and use them inside the linear model; compare with random embeddings and with P pretrained on perturbation data from a reference Replogle screen (the other cell line for the two Replogle datasets; Replogle K562 for Adamson, itself a K562 dataset)."
+            children:
+
+              - id: N24
+                type: experiment
+                support_level: explicit
+                source_refs: ["Fig. 2c", "Main text p. 1660", "Peer review file, Reviewer 1 point 5 response"]
+                title: "Embedding substitution in the linear model (E07)"
+                also_depends_on: [N22]
+                result: "The LM with these embeddings performed as well or better than scGPT and GEARS with their in-built decoders; gene embeddings from scFoundation and scGPT beat the mean baseline but not consistently the LM with training-data G and P; only P pretrained on the Replogle data consistently outperformed all models (reference: RPE1 for K562; K562 for RPE1 and for Adamson, so for Adamson it is the same cell line from another study). Fig. 2c was redrawn as a single forest plot relative to the mean baseline during revision."
+                evidence: [C05, "Fig. 2c"]
+                children:
+
+                  - id: N25
+                    type: experiment
+                    support_level: explicit
+                    source_refs: ["Extended Data Fig. 9", "Peer review file, Reviewer 1 point 4 and response"]
+                    title: "Transfer accuracy vs differential expression between K562 and RPE1 (E08)"
+                    result: "Per-gene error increases with the gene's expression difference between cell lines; per-perturbation Pearson delta decreases with the target gene's expression difference. Added in response to Reviewer 1's suggestion."
+                    evidence: [C06, "Extended Data Fig. 9"]
+
+      - id: N26
+        type: experiment
+        support_level: explicit
+        source_refs: ["Extended Data Fig. 10", "Main text p. 1660", "Peer review file, Reviewer 2 point 5 and response"]
+        title: "Computational resources on the double perturbation task (E09)"
+        also_depends_on: [N12]
+        result: "Fine-tuning took from minutes (CPA) to about 3 days (scFoundation) per split on GPUs, while the additive baseline needs minutes without a GPU. GPU type per run was added in response to Reviewer 2. The authors' response also lists pretraining requirements reported for the foundation models (e.g. scFoundation 64 A100 for 14 days, UCE 24 A100 for 40 days)."
+        evidence: [C08, "Extended Data Fig. 10"]
+
+      - id: N27
+        type: decision
+        support_level: explicit
+        source_refs: ["Peer review file, Reviewer 2 point 3 and point 4 responses"]
+        title: "Frame simple models as baselines, not competitors; keep the metric set"
+        choice: "State the result as 'the tested deep learning approaches do not outperform these simple baseline models'; keep L2 and Pearson delta and add a sentence on their pros and cons."
+        alternatives:
+          - "Ablation studies of the foundation model architectures and training data size (judged beyond scope)"
+          - "Additional metrics R² (equal to the squared correlation, so no extra insight) and the scPerturb E-distance (not designed to compare predicted and observed values)"
+        evidence: "Authors' response to Reviewer 2 point 3: the simple models are not considered serious competitors — «Rather, they are a baseline against which to compare the more sophisticated approaches.»"

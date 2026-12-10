@@ -1,0 +1,220 @@
+# Exploration Tree — Rosenblatt et al. 2024, "Data leakage inflates prediction performance in connectome-based machine learning models"
+# Research DAG: nested tree with cross-edges (also_depends_on) forming a DAG.
+# Node types: question | experiment | dead_end | decision | pivot
+# Sources: paper (Nat. Commun. 15:1829), Supplementary Information, Peer Review File, code at commit 0980c68.
+
+tree:
+  - id: N01
+    type: question
+    support_level: explicit
+    source_refs: ["Introduction p. 1-2", "Fig. 1"]
+    title: "How much do common forms of data leakage change connectome-based prediction performance and interpretation?"
+    description: "Leakage is common in machine-learning-based science, but its severity in neuroimaging prediction was unknown. The study measures each leakage form as a single change to a non-leaky (gold standard) pipeline across four datasets and three phenotypes."
+    children:
+
+      - id: N02
+        type: decision
+        support_level: explicit
+        source_refs: ["Methods: Selection of forms of leakage, p. 11", "Supplementary Table 1"]
+        title: "Which forms of leakage to study"
+        choice: "Three broad categories expected to be the most common and/or impactful: feature selection leakage; covariate-related leakage (site correction, covariate regression); subject-level leakage (family structure, repeated subjects)."
+        alternatives:
+          - "Temporal leakage (not relevant to cross-sectional static connectivity)"
+          - "Hyperparameter selection on combined data (previously studied in neuroimaging, ref. 49)"
+          - "Unsupervised dimensionality reduction such as ICA on combined data"
+          - "Standardisation (z-scoring) of the phenotype outside the folds"
+          - "Illegitimate features"
+        evidence: "Authors' experience that site correction and covariate regression are often done on combined data and that family structure is often ignored (Methods p. 11)."
+        children:
+
+          - id: N03
+            type: dead_end
+            support_level: explicit
+            source_refs: ["Methods p. 11", "Peer Review File pp. 2, 8, 20", "run_leakage.py:177-182", "make_plots.ipynb '# NEW: drop z-score'"]
+            title: "Leaky phenotype z-scoring as a studied leakage form"
+            hypothesis: "Standardising the phenotype on the combined data before cross-validation would show up as a leakage effect."
+            failure_mode: "Pearson r is unchanged by a linear transform of the target, and a reviewer argued q2 is too, so the z-scoring results gave 'a misleading impression' in the figures. The authors removed it; the pipelines remain in the code and in the Source Data workbook, and the plotting notebook drops them."
+            lesson: "Leakage that only rescales the target is invisible to r and q2; a metric such as mean squared error would be needed to measure it. The final paper lists phenotype standardisation among forms not investigated (C12)."
+
+          - id: N04
+            type: decision
+            support_level: explicit
+            source_refs: ["Methods: Gold standard p. 11", "Discussion: limitations p. 10", "Peer Review File pp. 18-19"]
+            title: "Gold-standard pipeline keeps within-fold covariate regression and site correction"
+            choice: "Ridge regression, 5-fold CV over 100 seeds, family-aware splits (ABCD, HCPD), within-fold covariate regression (FD, sex, age), within-fold ComBat (ABCD, HBN, HCPD), within-fold top-5% feature selection."
+            alternatives:
+              - "Compare against baseline models that use only the covariates instead of regressing covariates out (suggested in review; ref. 50)"
+              - "Leave-one-site-out prediction instead of site correction (ref. 50)"
+              - "Omit covariate regression and/or site correction (evaluated as non-leaky alternatives)"
+            evidence: "Covariate regression and site correction 'are common in the field and may still be well-suited for using prediction to explain the generalizability of brain-behavior relationships' (p. 10)."
+            children:
+
+              - id: N05
+                type: experiment
+                support_level: explicit
+                source_refs: ["Figs. 2-5", "Results pp. 2-4", "E01"]
+                title: "Leakage benchmark in HCPD"
+                result: "Leaky feature selection and subject leakage inflated performance, most for attention problems and least for age; leaky covariate regression lowered performance; leaky site correction and family leakage had little effect; omitting covariate regression changed r and q2 although it is not leakage."
+                evidence: [C01, C02, C03, C04, C05, C06, C11, "Figure 2", "Figure 3", "Figure 4", "Figure 5"]
+
+              - id: N06
+                type: experiment
+                support_level: explicit
+                source_refs: ["Fig. 7", "Supplementary Figs. 1, 5, 6", "Results p. 4", "E02"]
+                title: "Same benchmark in ABCD, HBN and PNC"
+                also_depends_on: [N14]
+                result: "The ordering of leakage effects matched HCPD: feature and 20% subject leakage inflated most; leaky covariate regression deflated; site and family leakage near zero. The paper states feature-leakage effects were smaller in ABCD due to its large sample size; in the Source Data this holds for attention problems and matrix reasoning but not for age (D18)."
+                evidence: [C01, C02, C03, C04, C06, C09, "Figure 7", "Supplementary Figure 1", "Supplementary Figure 5", "Supplementary Figure 6"]
+
+              - id: N07
+                type: decision
+                support_level: explicit
+                source_refs: ["Methods: Evaluation metrics p. 12", "Discussion p. 10"]
+                title: "Pearson r as the main metric, q2 secondary"
+                choice: "Report median r (primary) and q2 (secondary) over 100 seeds, computed on predictions concatenated across folds."
+                alternatives:
+                  - "Mean squared error"
+                  - "Mean absolute error"
+                evidence: "r is the most common performance metric in neuroimaging trait prediction studies (p. 10)."
+
+              - id: N08
+                type: decision
+                support_level: explicit
+                source_refs: ["Methods p. 11", "run_leakage.py:278-281"]
+                title: "Two inner folds in ABCD"
+                choice: "Use 2 nested folds for hyperparameter selection in ABCD and 5 in the other datasets."
+                alternatives:
+                  - "5 nested folds everywhere"
+                evidence: "To reduce computation time (p. 11)."
+
+              - id: N09
+                type: decision
+                support_level: explicit
+                source_refs: ["Methods: Subject-level leakage p. 12"]
+                title: "Simulate subject leakage with exact duplicates"
+                choice: "Append exact copies of a random 5%, 10% or 20% of participants, splitting folds by row."
+                alternatives:
+                  - "Use real repeated measurements (multiple runs, tasks or time points)"
+                evidence: "An extreme version that demonstrates the concept; not directly comparable to longitudinal or repeated-measures studies (p. 12)."
+
+              - id: N15
+                type: experiment
+                support_level: explicit
+                source_refs: ["Supplementary Figs. 10-13", "Results p. 6", "E05"]
+                title: "Sensitivity analysis with SVR and CPM"
+                result: "Similar ordering of leakage effects; CPM had slightly lower gold-standard performance and was less affected by leaky feature selection; subject leakage affected SVR most."
+                evidence: [C10, "Supplementary Figure 10", "Supplementary Figure 11", "Supplementary Figure 12", "Supplementary Figure 13"]
+
+              - id: N16
+                type: experiment
+                support_level: explicit
+                source_refs: ["Fig. 10", "Supplementary Fig. 14", "Results p. 6", "E06"]
+                title: "Sensitivity analysis with HCPD structural connectomes"
+                result: "Feature leakage and 20% subject leakage inflated performance most, as in functional connectomes."
+                evidence: [C10, "Figure 10", "Supplementary Figure 14"]
+
+      - id: N10
+        type: pivot
+        support_level: explicit
+        source_refs: ["Peer Review File pp. 2, 10", "Results p. 4", "Supplementary Information pp. 3-4"]
+        title: "From full-dataset family leakage to twin and simulation analyses"
+        from: "Family leakage evaluated only in full ABCD and HCPD, where it had little to no effect."
+        to: "A twin-only ABCD subset (563 pairs) with four extra phenotypes and a random forest, plus a simulation varying the share of participants from multi-member families."
+        trigger: "A reviewer judged the family findings unconvincing because only a small percentage of participants belong to families with more than one individual, and asked about heritability and model memorisation capacity."
+        children:
+
+          - id: N11
+            type: experiment
+            support_level: explicit
+            source_refs: ["Fig. 6", "Supplementary Figs. 2-3", "E03"]
+            title: "Twin leakage in the ABCD twin subset"
+            result: "Family (twin) leakage inflated performance across phenotypes and models; the inflation was not strongly related to twin phenotype similarity."
+            evidence: [C05, "Figure 6", "Supplementary Figure 2", "Supplementary Figure 3"]
+
+          - id: N12
+            type: decision
+            support_level: explicit
+            source_refs: ["Supplementary Information p. 3"]
+            title: "Measure twin phenotype similarity with an MAE ratio rather than literature heritability"
+            choice: "MAE between twins divided by MAE to non-twins, averaged over participants."
+            alternatives:
+              - "Heritability estimates from the literature"
+            evidence: "Age is identical between twins without being heritable, and CBCL scores are parent-reported (SI p. 3)."
+
+          - id: N13
+            type: decision
+            support_level: explicit
+            source_refs: ["Supplementary Information p. 3", "family_analysis/run_twin_analysis.py:211-213"]
+            title: "Add a random forest to the twin analysis"
+            choice: "Random forest with 10 trees and max depth chosen from 3, 5, 7, 9."
+            alternatives:
+              - "Only ridge, SVR and CPM"
+            evidence: "In case the other models had too low a memorisation capacity to show leakage effects (SI p. 3)."
+
+          - id: N17
+            type: experiment
+            support_level: explicit
+            source_refs: ["Supplementary Fig. 4", "E04"]
+            title: "Simulation varying the percentage of participants with relatives"
+            result: "In general, family leakage effects increased with the percentage of participants belonging to a family with more than one individual, though not monotonically, and the SI notes the effects were still relatively small."
+            evidence: [C05, "Supplementary Figure 4"]
+
+      - id: N14
+        type: pivot
+        support_level: explicit
+        source_refs: ["Peer Review File p. 6"]
+        title: "Corrected and enlarged ABCD data during revision"
+        from: "An ABCD dataset with an indexing error that loaded some incorrect connectivity matrices."
+        to: "Fixed connectomes plus 3820 additional participants from the ABCD 'Wave 2' release; Figs. 7, 8, 9 and S5-S13 updated."
+        trigger: "The authors noticed the indexing error; ABCD prediction performance increased but, per the authors, no conclusions about leakage changed."
+
+      - id: N18
+        type: question
+        support_level: explicit
+        source_refs: ["Results: Effect of sample size p. 5", "Methods: Sample size p. 12"]
+        title: "Is leakage more harmful at small sample sizes?"
+        description: "Small samples are common in neuroimaging; the study resamples N = 100-400 from each dataset and compares leaky and gold-standard runs."
+        children:
+
+          - id: N19
+            type: decision
+            support_level: explicit
+            source_refs: ["Methods p. 12", "leakage_sample_size.py:131-148"]
+            title: "Resample ABCD from its four largest sites, and by family in ABCD and HCPD"
+            choice: "Draw ABCD subsamples only from the four largest sites (N = 2436), and resample whole families in ABCD and HCPD."
+            alternatives:
+              - "Resample from all 21 ABCD sites"
+              - "Resample individuals regardless of family"
+            evidence: "Avoid ComBat failing when a site has only one participant after resampling, and keep about the same proportion of related participants (p. 12)."
+
+          - id: N20
+            type: experiment
+            support_level: explicit
+            source_refs: ["Fig. 9", "E07"]
+            title: "Single 5-fold runs at N = 100-400"
+            result: "Leakage effects varied widely across resamples, in both directions, and the spread shrank as N grew."
+            evidence: [C07, "Figure 9"]
+
+          - id: N21
+            type: experiment
+            support_level: explicit
+            source_refs: ["Supplementary Fig. 9", "E08"]
+            title: "Median over 10 cross-validation seeds at N = 100-400"
+            result: "Taking the median over 10 iterations gave a slightly smaller range of leakage effects than single iterations."
+            evidence: [C07, "Supplementary Figure 9"]
+
+      - id: N22
+        type: question
+        support_level: explicit
+        source_refs: ["Results: Comparing coefficients p. 4-5", "Fig. 8"]
+        title: "Does leakage change what the model learns?"
+        description: "Compare ridge coefficients and the networks of selected edges between each pipeline and the gold standard."
+        children:
+
+          - id: N23
+            type: experiment
+            support_level: explicit
+            source_refs: ["Fig. 8", "Supplementary Figs. 7-8", "E09"]
+            title: "Coefficient and subnetwork similarity to the gold standard"
+            result: "Feature leakage and omitting covariate regression gave the least similar coefficients; other forms changed coefficients less."
+            evidence: [C08, "Figure 8", "Supplementary Figure 7", "Supplementary Figure 8"]

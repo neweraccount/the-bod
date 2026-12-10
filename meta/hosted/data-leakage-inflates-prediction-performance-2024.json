@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "license": "CC-BY-4.0",
+  "source": {
+    "type": "compiled",
+    "url": "https://doi.org/10.1038/s41467-024-46150-w",
+    "paper_license": "CC BY (see paper)",
+    "code": "https://github.com/mattrosenblatt7/leakage_neuroimaging/tree/0980c685342131b34958c3f00cdc3f6512de84ac",
+    "pdf_sha256": "1cb1fa9e711cb76a927b683e1514b74869cd48bb605574bd59bda27065a141be",
+    "seed_rank": 60
+  },
+  "trajectory": "trajectory.html",
+  "tree_sha256": "45388a539c6739aaee4faf6e75602e25d59b2356109dcb324db688ea38c34c60",
+  "submitted_at": "2026-12-10",
+  "updated_at": "2026-12-10",
+  "revision": 1,
+  "token_sha256": null,
+  "checks": {
+    "compile": {
+      "tool": "ARA compiler",
+      "version": "1.2.1",
+      "date": "2026-12-10",
+      "self_validation": "pass",
+      "source_verification": {
+        "checked": {
+          "numbers": 428,
+          "quotes": 232,
+          "table_cells": 1938,
+          "repo_refs": 230,
+          "trace_nodes": 23
+        },
+        "numbered_objects": {
+          "in_paper": 25,
+          "filed": 25,
+          "explained": 0,
+          "missing": []
+        }
+      }
+    },
+    "review": {
+      "tool": "ARA rigor-reviewer",
+      "version": "3.1.0",
+      "date": "2026-12-10",
+      "tier": "Sound",
+      "mean_score": 4.17,
+      "critical": 0,
+      "major": 2
+    },
+    "spot_check": {
+      "method": "agent",
+      "by": "independent agent (blind)",
+      "date": "2026-12-10",
+      "checked": 10,
+      "errors": 0,
+      "attempt": 1,
+      "earlier_errors": 0,
+      "earlier_failed_attempts": 0
+    }
+  }
+}

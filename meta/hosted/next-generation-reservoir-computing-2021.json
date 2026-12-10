@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "license": "CC-BY-4.0",
+  "source": {
+    "type": "compiled",
+    "url": "https://doi.org/10.1038/s41467-021-25801-2",
+    "paper_license": "CC BY (see paper)",
+    "code": "https://github.com/quantinfo/ng-rc-paper-code/tree/8516a6ba47eb627212437e3d842c76074fd68399",
+    "pdf_sha256": "1d72390f64558852a5510293146a302f33a5fed32bea1cd35724e8c50d004588",
+    "seed_rank": 24
+  },
+  "trajectory": "trajectory.html",
+  "tree_sha256": "49303ee574237db63a7fc3312cb5fb6d94e68df85ab38e8fdc560cc5506b5403",
+  "submitted_at": "2026-12-10",
+  "updated_at": "2026-12-10",
+  "revision": 1,
+  "token_sha256": null,
+  "checks": {
+    "compile": {
+      "tool": "ARA compiler",
+      "version": "1.2.1",
+      "date": "2026-12-10",
+      "self_validation": "pass",
+      "source_verification": {
+        "checked": {
+          "numbers": 111,
+          "quotes": 270,
+          "table_cells": 42,
+          "repo_refs": 84,
+          "trace_nodes": 18
+        },
+        "numbered_objects": {
+          "in_paper": 12,
+          "filed": 12,
+          "explained": 0,
+          "missing": []
+        }
+      }
+    },
+    "review": {
+      "tool": "ARA rigor-reviewer",
+      "version": "3.1.0",
+      "date": "2026-12-10",
+      "tier": "Adequate",
+      "mean_score": 3.67,
+      "critical": 0,
+      "major": 1
+    },
+    "spot_check": {
+      "method": "agent",
+      "by": "independent agent (blind)",
+      "date": "2026-12-10",
+      "checked": 10,
+      "errors": 0,
+      "attempt": 1,
+      "earlier_errors": 0,
+      "earlier_failed_attempts": 0
+    }
+  }
+}
