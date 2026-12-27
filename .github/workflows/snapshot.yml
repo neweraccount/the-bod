@@ -50,3 +50,34 @@ jobs:
             -f name="the-bod snapshot $day" \
             -f body="A full snapshot of the-bod as of $day: every artifact, its metadata, the site builder and the screening tools. Archived on Zenodo with a DOI." \
             --jq '"Released " + .tag_name + ": " + .html_url'
+
+  # Ask two independent, non-profit archives to keep their own copies:
+  # Software Heritage (source code, with UNESCO) and the Internet Archive's Wayback Machine
+  # (the website). No token or account; nothing from the repo is checked out or run.
+  archive-elsewhere:
+    needs: snapshot
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      REPO_URL: https://github.com/${{ github.repository }}
+      SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+    steps:
+      - name: Software Heritage
+        continue-on-error: true
+        run: |
+          set -u
+          api="https://archive.softwareheritage.org/api/1/origin/save/git/url/$REPO_URL/"
+          curl -sS --fail-with-body -m 60 -X POST "$api" | tee /tmp/swh.json
+          echo
+          echo "Earlier requests for this repository:"
+          curl -sS -m 60 "$api" | jq -r '.[:5][] | "\(.save_request_date) \(.save_request_status) \(.save_task_status)"' || true
+      - name: Wayback Machine
+        continue-on-error: true
+        run: |
+          set -u
+          for page in "" about.html screening.html llms.txt index.json; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -m 120 "https://web.archive.org/save/$SITE_URL/$page" || echo failed)
+            echo "$SITE_URL/$page -> $code"
+            sleep 10
+          done
