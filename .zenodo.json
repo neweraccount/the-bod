@@ -1,0 +1,18 @@
+{
+  "title": "the-bod: an open directory of Agent-Native Research Artifacts",
+  "upload_type": "dataset",
+  "description": "<p>A snapshot of the-bod, an open, neutral directory of Agent-Native Research Artifacts (ARAs): research packaged for AI agents, with its claims, code, evidence and the path that led there, including dead ends.</p><p>Each snapshot is the whole public repository: every artifact's files, its metadata, the site builder and the screening tools. The live site is at https://neweraccount.github.io/the-bod/ and the repository at https://github.com/neweraccount/the-bod. Snapshots are taken quarterly so the directory outlives any one server.</p><p>Licences: new artifacts are CC BY 4.0; imported artifacts keep the licence recorded in their metadata; the tools are MIT.</p>",
+  "creators": [
+    {"name": "Millar, Erik"}
+  ],
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "keywords": [
+    "agent-native research artifact",
+    "ARA",
+    "AI agents",
+    "open science",
+    "reproducibility",
+    "research artifacts"
+  ]
+}

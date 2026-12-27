@@ -1,0 +1,52 @@
+# Publish a GitHub release once a quarter. Zenodo archives every release of this
+# repository and gives it a DOI, so a full copy lives outside GitHub (see PROJECT.md).
+# Skips the quarter if nothing changed since the last snapshot. Run by hand with
+# "Run workflow" for an extra snapshot.
+name: Quarterly snapshot
+
+on:
+  schedule:
+    - cron: "17 6 1 1,4,7,10 *"   # 06:17 UTC on 1 Jan, 1 Apr, 1 Jul, 1 Oct
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the release and its tag; nothing is checked out or run
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Release a snapshot if anything changed
+        run: |
+          set -euo pipefail
+          # REST only (no GraphQL), so every step can also be checked from outside Actions.
+          head=$(gh api "repos/$REPO/commits/$BRANCH" --jq .sha)
+          last=$(gh api "repos/$REPO/releases?per_page=20" \
+            --jq '[.[] | select(.draft | not)][0].tag_name // empty')
+          if [ -n "$last" ]; then
+            last_sha=$(gh api "repos/$REPO/commits/$last" --jq .sha)
+            if [ "$last_sha" = "$head" ]; then
+              echo "Nothing changed since $last; no snapshot this time."
+              exit 0
+            fi
+          fi
+          day=$(date -u +%Y-%m-%d)
+          tag="snapshot-$day"
+          if gh api "repos/$REPO/releases/tags/$tag" >/dev/null 2>&1; then
+            echo "$tag already exists; nothing to do."
+            exit 0
+          fi
+          gh api --method POST "repos/$REPO/releases" \
+            -f tag_name="$tag" -f target_commitish="$head" \
+            -f name="the-bod snapshot $day" \
+            -f body="A full snapshot of the-bod as of $day: every artifact, its metadata, the site builder and the screening tools. Archived on Zenodo with a DOI." \
+            --jq '"Released " + .tag_name + ": " + .html_url'
