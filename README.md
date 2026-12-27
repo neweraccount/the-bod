@@ -9,7 +9,7 @@ every change. Fork it and you have everything.
 ```
 aras/<owner>/<repo>/        an artifact's own files (PAPER.md, logic/, src/, trace/, evidence/)
 meta/<owner>/<repo>.json    directory metadata: title, licence, source, revision, timestamps
-tools/                      the site builder (MIT)
+tools/                      the site builder, the screening checks and the screening reviewer's instructions (MIT)
 ```
 
 Artifacts uploaded directly use the owner `hosted` and a short slug as `<repo>`. Artifacts that
@@ -24,10 +24,19 @@ original.
 
 ## Submitting
 
-Use the `submit-ara` skill from the [ARA toolchain](https://github.com/ARA-Labs/Agent-Native-Research-Artifact).
-New submissions must be under CC BY 4.0 and are screened for secrets and personal data before
-anything is published. Please don't open pull requests that add artifacts directly; they skip
-screening.
+Submissions aren't open yet. When they are, there will be two ways in: an ARA (for example
+from the `submit-ara` skill in the [ARA toolchain](https://github.com/ARA-Labs/Agent-Native-Research-Artifact)),
+or a regular pdf plus its code, which gets converted to an ARA. New submissions must be under
+CC BY 4.0. Please don't open pull requests that add artifacts directly: they skip screening.
+
+## How screening and approval work
+
+Every submission is scanned for secrets and sensitive information, by code and by an AI
+reviewer. Then a person reads the reports and approves or rejects it. Nothing is public
+before that, and nothing is approved automatically. The whole process, the reviewer's
+instructions and the code are in [SCREENING.md](SCREENING.md) and [`tools/`](tools/),
+so you can check and run them yourself. Names and emails are fine. Keys, passwords, ID and
+financial numbers, phone numbers, addresses, health data and private messages are not.
 
 ## Building the site locally
 

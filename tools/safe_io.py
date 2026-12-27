@@ -1,7 +1,7 @@
 """Safe reading of untrusted artifact folders.
 
 Everything inside an ARA is attacker-controlled once uploads are open. Every
-tool in commons reads artifact files through this module:
+tool here reads artifact files through this module:
 
 - symlinks, devices, FIFOs and anything outside the folder are never followed;
 - hidden files are never published;
