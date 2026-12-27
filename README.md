@@ -16,6 +16,11 @@ Artifacts uploaded directly use the owner `hosted` and a short slug as `<repo>`.
 live in an author's own GitHub repository are copied here, pinned to a commit, and credit the
 original.
 
+## Who runs it, and how long it lasts
+
+the-bod is run by Erik Millar as a long-term, not-for-profit project. Everything lives in this
+repository as plain files, so your work stays available even if the website goes away, and anyone can keep a full copy. See [PROJECT.md](PROJECT.md).
+
 ## Reading
 
 - **People:** the website (GitHub Pages for this repository).

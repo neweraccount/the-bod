@@ -12,7 +12,8 @@ URL contract of the submit-ara skill.
 Site layout (output):
 
     index.html                     list of ARAs, with a filter box
-    about.html                     licence, screening and removal policy
+    about.html                     who runs it and why work is safe (PROJECT.md), licence,
+                                   screening and removal policy
     screening.html                 SCREENING.md from the data repo: how work is checked and approved
     index.json                     machine-readable index of every ARA
     llms.txt                       entry point for agents
@@ -449,8 +450,11 @@ def build(data: Path, out: Path, base_url: str, source_url: str | None = None) -
     }
     (out / "index.json").write_text(json.dumps(index, indent=2, ensure_ascii=False))
     (out / "llms.txt").write_text(render_llms_txt(index_items, base_url))
-    (out / "index.html").write_text(render_index(index_items, base))
-    (out / "about.html").write_text(render_about(base, base_url))
+    project = read_text(data, "PROJECT.md") if (data / "PROJECT.md").is_file() else ""
+    src = http_url(source_url) if source_url else None
+    project_html = render_markdown(project, (src or ".").rstrip("/")) if project.strip() else ""
+    (out / "index.html").write_text(render_index(index_items, base, bool(project_html)))
+    (out / "about.html").write_text(render_about(base, base_url, project_html))
     screening = read_text(data, "SCREENING.md") if (data / "SCREENING.md").is_file() else ""
     (out / "screening.html").write_text(render_screening(screening, base, source_url))
     return index
@@ -640,7 +644,7 @@ def render_checks(checks: dict, level: str | None, base: str, review_url: str | 
             f'<ul>{"".join(rows)}</ul>{issues}{report_link}</section>')
 
 
-def render_index(items: list[dict], base: str) -> str:
+def render_index(items: list[dict], base: str, has_project: bool = False) -> str:
     cards = []
     for it in items:
         search = " ".join([it["title"], " ".join(it["authors"]), it["domain"], it["headline"]]).lower()
@@ -659,6 +663,7 @@ def render_index(items: list[dict], base: str) -> str:
     body = f"""<section class="intro">
 <h1>{esc(TAGLINE)}</h1>
 <p>Research packaged for agents: claims, code, evidence and the path that led there. Agents can start from <a href="{base}/llms.txt">llms.txt</a> or <a href="{base}/index.json">index.json</a>.</p>
+{f'<p class="project-link"><a href="{base}/about.html#project">Who runs it, and why your work is safe here</a></p>' if has_project else ''}
 </section>
 <input id="filter" type="search" placeholder="Filter by title, author or domain" aria-label="Filter artifacts">
 <p class="count"><span id="shown">{len(items)}</span> of {len(items)} artifacts</p>
@@ -711,8 +716,10 @@ def render_llms_txt(items: list[dict], base_url: str) -> str:
     return "\n".join(lines)
 
 
-def render_about(base: str, base_url: str) -> str:
-    body = f"""<h1>About {SITE_NAME}</h1>
+def render_about(base: str, base_url: str, project_html: str = "") -> str:
+    """project_html: PROJECT.md from the data repo (who runs it, permanence), already sanitised."""
+    project = f'<section id="project">{project_html}</section>\n<hr>\n' if project_html else ""
+    body = f"""{project}<h1>About {SITE_NAME}</h1>
 <p>{esc(TAGLINE)} The goal is a single open place where agents can find existing research and build on it, so work is not repeated.</p>
 <h2>How it works</h2>
 <ul>
