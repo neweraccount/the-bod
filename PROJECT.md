@@ -1,8 +1,8 @@
 # Who runs the-bod, and why your work is safe here
 
-the-bod is run by **Erik Millar**. It is a long-term project, built to last for as long as
-research needs a place to keep it. It is free, open source and not for profit, and it will
-stay that way.
+the-bod is a long-term project, built to last for as long as research needs a place to keep
+it. It is free, open source and not for profit, and it will stay that way. It is maintained
+by Erik Millar.
 
 ## Your work won't be lost
 
@@ -60,7 +60,7 @@ python -m http.server -d _site 8000
 
 Planned *(not done yet)*: a second live mirror outside GitHub, a home for the repository
 under a neutral organisation rather than a personal account, and a written plan for who keeps
-the-bod running if Erik can't.
+the-bod running if the maintainer can't.
 
 ## Not for profit
 

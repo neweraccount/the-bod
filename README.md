@@ -8,7 +8,7 @@ An open, neutral directory of Agent-Native Research Artifacts (ARAs). This repos
 complete record: every artifact is a folder of plain files, and the website is rebuilt from it on
 every change. Fork it and you have everything.
 
-- **Built to last.** A long-term, not-for-profit project run by Erik Millar. A full snapshot
+- **Built to last.** A long-term, not-for-profit project. A full snapshot
   is archived on [Zenodo](https://doi.org/10.5281/zenodo.25685962) every quarter, and copies
   are requested from Software Heritage and the Wayback Machine.
 - **No one can lock it up.** Open licences that can't be taken back: anyone may copy, mirror
