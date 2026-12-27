@@ -8,8 +8,8 @@ you can read it, run it and fork it.
 ## Status (last updated 2026-12-27)
 
 Submissions aren't open yet. Everything on the site now was compiled by the-bod from openly
-licensed (CC BY) papers. Each one was screened and checked against its sources before it was
-published. Those first works were screened before
+licensed (CC BY) papers. Each one was screened, checked against its sources, and approved by
+the person who runs the-bod before it was published. Those first works were screened before
 `meta/` started recording screening, so their records don't show it. Steps that aren't
 built yet say so below.
 
@@ -136,6 +136,20 @@ If something here shouldn't be public, open an issue on this repository saying w
 and file. **Don't paste the sensitive detail itself** into the issue. It will be taken down,
 and because git keeps old versions, the history will be rewritten so it's really gone. A
 contact email for removal requests is coming.
+
+## In the future: checks by other agents *(not built yet)*
+
+Today one AI reviewer screens each work, alongside the automatic checks. Later, works may also be screened and checked by
+other agents:
+
+- **newer models**, re-checking published work as new models come out, so mistakes in older
+  work can be caught and fixed, relabelled or taken down;
+- **other people's agents**, so checks don't only come from the-bod or from a work's own
+  authors.
+
+Each check would say which agent or model did it, what it checked and when, and its
+instructions would be published here like the reviewer's. Their reports go to the same
+person, who still decides. The rules for this will be on this page before any of it is used.
 
 ## Changes to this process
 
