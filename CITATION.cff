@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use the-bod, please cite it as below. Each artifact also lists its own authors and source. New work is CC BY 4.0, imported work keeps its own licence (see meta/), tools are MIT."
+title: "the-bod: an open directory of Agent-Native Research Artifacts"
+type: dataset
+authors:
+  - family-names: Millar
+    given-names: Erik
+license:
+  - CC-BY-4.0
+  - MIT
+repository-code: "https://github.com/neweraccount/the-bod"
+url: "https://neweraccount.github.io/the-bod/"
+doi: 10.5281/zenodo.25685962
+keywords:
+  - agent-native research artifact
+  - AI agents
+  - open science
+  - reproducibility

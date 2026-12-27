@@ -15,6 +15,7 @@ Site layout (output):
     about.html                     who runs it and why work is safe (PROJECT.md), licence,
                                    screening and removal policy
     screening.html                 SCREENING.md from the data repo: how work is checked and approved
+    (HIGHLIGHTS.md, if present, is shown on index.html: a few lines on permanence and openness)
     index.json                     machine-readable index of every ARA
     llms.txt                       entry point for agents
     ara/<owner>/<repo>/index.html  one page per ARA
@@ -318,7 +319,7 @@ def page(title: str, body: str, base: str, description: str = "") -> str:
 <main>
 {body}
 </main>
-<footer class="site">Content is under the licence shown on each artifact. Site code is MIT. <a href="{base}/about.html">How this works</a>.</footer>
+<footer class="site">Content is under the licence shown on each artifact. Site code is MIT. Everything here is in a public repository anyone can copy: <a href="{base}/about.html#project">how it lasts</a> · <a href="{base}/screening.html">how work is checked</a> · <a href="{base}/about.html">about</a>.</footer>
 </body>
 </html>
 """
@@ -453,7 +454,9 @@ def build(data: Path, out: Path, base_url: str, source_url: str | None = None) -
     project = read_text(data, "PROJECT.md") if (data / "PROJECT.md").is_file() else ""
     src = http_url(source_url) if source_url else None
     project_html = render_markdown(project, (src or ".").rstrip("/")) if project.strip() else ""
-    (out / "index.html").write_text(render_index(index_items, base, bool(project_html)))
+    highlights = read_text(data, "HIGHLIGHTS.md") if (data / "HIGHLIGHTS.md").is_file() else ""
+    highlights_html = render_markdown(highlights, (src or ".").rstrip("/")) if highlights.strip() else ""
+    (out / "index.html").write_text(render_index(index_items, base, bool(project_html), highlights_html))
     (out / "about.html").write_text(render_about(base, base_url, project_html))
     screening = read_text(data, "SCREENING.md") if (data / "SCREENING.md").is_file() else ""
     (out / "screening.html").write_text(render_screening(screening, base, source_url))
@@ -644,7 +647,7 @@ def render_checks(checks: dict, level: str | None, base: str, review_url: str | 
             f'<ul>{"".join(rows)}</ul>{issues}{report_link}</section>')
 
 
-def render_index(items: list[dict], base: str, has_project: bool = False) -> str:
+def render_index(items: list[dict], base: str, has_project: bool = False, highlights_html: str = "") -> str:
     cards = []
     for it in items:
         search = " ".join([it["title"], " ".join(it["authors"]), it["domain"], it["headline"]]).lower()
@@ -663,6 +666,7 @@ def render_index(items: list[dict], base: str, has_project: bool = False) -> str
     body = f"""<section class="intro">
 <h1>{esc(TAGLINE)}</h1>
 <p>Research packaged for agents: claims, code, evidence and the path that led there. Agents can start from <a href="{base}/llms.txt">llms.txt</a> or <a href="{base}/index.json">index.json</a>.</p>
+{f'<div class="highlights">{highlights_html}</div>' if highlights_html else ''}
 {f'<p class="project-link"><a href="{base}/about.html#project">Who runs it, and why your work is safe here</a></p>' if has_project else ''}
 </section>
 <input id="filter" type="search" placeholder="Filter by title, author or domain" aria-label="Filter artifacts">
@@ -712,7 +716,8 @@ def render_llms_txt(items: list[dict], base_url: str) -> str:
         status = LEVEL_TAGS.get(it["level"], "not yet verified")
         lines.append(f"- [{md_inline(it['title'], 200)}]({target}): ({status}) {desc}".rstrip())
     lines += ["", "## Optional", "", f"- [About and policies]({base_url}/about.html)",
-              f"- [How screening and approval work]({base_url}/screening.html)", ""]
+              f"- [How screening and approval work]({base_url}/screening.html)",
+              f"- [Who runs it, permanence, and how to copy everything]({base_url}/about.html#project)", ""]
     return "\n".join(lines)
 
 

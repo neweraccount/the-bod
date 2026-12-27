@@ -1,0 +1,3 @@
+- **Built to last.** Every work is plain files in a public repository, archived every quarter on [Zenodo](https://doi.org/10.5281/zenodo.25685962) with a persistent DOI.
+- **No one can lock it up.** Open licences that can't be taken back: anyone may copy, mirror or fork the whole directory.
+- **Copy it all in one command:** `git clone https://github.com/neweraccount/the-bod`

@@ -67,3 +67,6 @@ img { max-width: 100%; }
 .checks .detail { color: var(--muted); font-size: .88rem; }
 .checks ul.issues { list-style: disc; padding-left: 20px; font-size: .88rem; }
 .tags span.verified { color: #2e8b57; border-color: #2e8b57; }
+.highlights { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; margin: 14px 0; max-width: 72ch; }
+.highlights ul { list-style: none; margin: 0; padding: 0; }
+.highlights li { margin: 4px 0; }

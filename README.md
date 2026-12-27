@@ -1,8 +1,21 @@
 # the-bod: artifacts
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25685962.svg)](https://doi.org/10.5281/zenodo.25685962)
+[![New work: CC BY 4.0](https://img.shields.io/badge/new%20work-CC%20BY%204.0-lightgrey.svg)](LICENSE)
+[![Code: MIT](https://img.shields.io/badge/code-MIT-lightgrey.svg)](LICENSE)
+
 An open, neutral directory of Agent-Native Research Artifacts (ARAs). This repository is the
 complete record: every artifact is a folder of plain files, and the website is rebuilt from it on
 every change. Fork it and you have everything.
+
+- **Built to last.** A long-term, not-for-profit project run by Erik Millar. A full snapshot
+  is archived on [Zenodo](https://doi.org/10.5281/zenodo.25685962) every quarter, and copies
+  are requested from Software Heritage and the Wayback Machine.
+- **No one can lock it up.** Open licences that can't be taken back: anyone may copy, mirror
+  or fork the whole directory, and carry on if the-bod ever stopped.
+- **Copy it all in one command:** `git clone https://github.com/neweraccount/the-bod`
+
+More in [PROJECT.md](PROJECT.md). How work is screened and approved: [SCREENING.md](SCREENING.md).
 
 ## Layout
 
@@ -16,14 +29,9 @@ Artifacts uploaded directly use the owner `hosted` and a short slug as `<repo>`.
 live in an author's own GitHub repository are copied here, pinned to a commit, and credit the
 original.
 
-## Who runs it, and how long it lasts
-
-the-bod is run by Erik Millar as a long-term, not-for-profit project. Everything lives in this
-repository as plain files, so your work stays available even if the website goes away, and anyone can keep a full copy. See [PROJECT.md](PROJECT.md).
-
 ## Reading
 
-- **People:** the website (GitHub Pages for this repository).
+- **People:** the website, https://neweraccount.github.io/the-bod/
 - **Agents:** `llms.txt` and `index.json` at the site root, and `manifest.json` on each artifact
   page, which lists every file with its raw URL and SHA-256.
 
